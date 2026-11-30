@@ -59,7 +59,6 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 <body>
 <div class="container">
 <h1>🎄 Зажигаем гирлянду 2027</h1>
-<!-- Обновленная дата здесь: -->
 <p class="subtitle">Новогодний марафон полезных привычек • 30 ноября – 27 декабря 2026</p>
 <div id="loading">✨ Зажигаем огоньки...</div>
 
@@ -99,7 +98,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v5"; // Версия кэша
+var CACHE_KEY = "garland_data_v5"; 
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -123,40 +122,22 @@ function parseCSV(text) {
 
 async function fetchSheetText() {
   var enc = encodeURIComponent(SHEET_URL);
-  var sources = [
-    SHEET_URL,
-    "https://api.allorigins.win/raw?url=" + enc,
-    "https://api.codetabs.com/v1/proxy?quest=" + enc
-  ];
+  var sources = [ SHEET_URL, "https://api.allorigins.win/raw?url=" + enc, "https://api.codetabs.com/v1/proxy?quest=" + enc ];
   function tryFetch(url) {
     return new Promise(function(resolve, reject) {
       var ctrl = new AbortController();
       var timer = setTimeout(function(){ ctrl.abort(); }, 10000);
       fetch(url, { signal: ctrl.signal, cache: "no-store", mode: "cors" })
-        .then(function(res){
-          clearTimeout(timer);
-          if (!res.ok) return reject(new Error("http " + res.status));
-          return res.text();
-        })
-        .then(function(txt){
-          if (!txt) return reject(new Error("empty"));
-          txt = txt.replace(/^\uFEFF/, "");
-          if (txt.indexOf("Имя") === -1) return reject(new Error("no header"));
-          resolve(txt);
-        })
+        .then(function(res){ clearTimeout(timer); if (!res.ok) throw new Error(); return res.text(); })
+        .then(function(txt){ txt = txt.replace(/^\uFEFF/, ""); if (txt.indexOf("Имя") === -1) throw new Error(); resolve(txt); })
         .catch(function(e){ clearTimeout(timer); reject(e); });
     });
   }
   return new Promise(function(resolve, reject) {
     var done = false, errors = 0;
     sources.forEach(function(url){
-      tryFetch(url).then(function(txt){
-        if (done) return;
-        done = true; resolve(txt);
-      }).catch(function(){
-        errors++;
-        if (errors === sources.length && !done) reject(new Error("Не удалось связаться с таблицей"));
-      });
+      tryFetch(url).then(function(txt){ if (!done) { done = true; resolve(txt); } })
+      .catch(function(){ errors++; if (errors === sources.length && !done) reject(new Error("Fail")); });
     });
   });
 }
@@ -190,29 +171,21 @@ function draw(data) {
   var grid = document.getElementById("team-grid");
 
   bg.innerHTML = "";
-  var oldTreeBulbs = sceneInner.querySelectorAll(".tree-bulb");
-  for (var i = 0; i < oldTreeBulbs.length; i++) { oldTreeBulbs[i].remove(); }
+  sceneInner.querySelectorAll(".tree-bulb").forEach(function(n){ n.remove(); });
   grid.innerHTML = "";
   resetHighlight();
 
-  // ФИЛЬТРУЕМ УЧАСТНИКОВ: оставляем только тех, у кого есть хотя бы 1 огонёк
   var activeData = [];
-  data.forEach(function(m) {
-    if (m.bulbs > 0) activeData.push(m);
-  });
+  data.forEach(function(m) { if (m.bulbs > 0) activeData.push(m); });
 
-  // Счётчик хранителей показывает только активных участников
   document.getElementById("team-count").innerText = activeData.length;
   
   var totalBulbs = 0;
   activeData.forEach(function(m){ totalBulbs += m.bulbs; });
   document.getElementById("total-bulbs").innerText = totalBulbs;
 
-  // Считаем, сколько огоньков должно быть на сетке (у всех, кроме первого)
   var garlandBulbsCount = 0;
-  activeData.forEach(function(m) {
-    if (m.bulbs > 1) garlandBulbsCount += (m.bulbs - 1);
-  });
+  activeData.forEach(function(m) { if (m.bulbs > 1) garlandBulbsCount += (m.bulbs - 1); });
 
   /* --- ОТРИСОВКА СЕТКИ --- */
   if (garlandBulbsCount > 0) {
@@ -230,6 +203,7 @@ function draw(data) {
     var PADDING = 2;
     var SAG = 2.0;
 
+    // Создаем SVG для нитей
     var svgNS = "http://www.w3.org/2000/svg";
     var wireSvg = document.createElementNS(svgNS, "svg");
     wireSvg.setAttribute("viewBox", "0 0 100 100");
@@ -255,34 +229,49 @@ function draw(data) {
       wireSvg.appendChild(p);
     }
 
-    var perWire = Math.ceil(allBulbsForGarland.length / H_WIRES);
-    var bulbIdx = 0;
+    // УМНОЕ РАСПРЕДЕЛЕНИЕ
+    // Если огоньков мало (меньше 40), размещаем их на свободных зонах (по краям и снизу).
+    // Если огоньков много, распределяем по всей сетке.
+    var isEarlyStage = allBulbsForGarland.length < 40;
 
-    for (var w = 0; w < H_WIRES; w++) {
-      var wire = wires[w];
-      var countHere = Math.min(perWire, allBulbsForGarland.length - bulbIdx);
-      if (countHere <= 0) break;
+    for (var k = 0; k < allBulbsForGarland.length; k++) {
+      var b = allBulbsForGarland[k];
+      var x, y;
 
-      for (var k = 0; k < countHere; k++) {
-        var b = allBulbsForGarland[bulbIdx++];
-        var t = (k + 0.5) / countHere;
-        var x = PADDING + t * (100 - 2 * PADDING);
-        var sagOffset = wire.sag * 4 * t * (1 - t);
-        var y = wire.y + sagOffset;
-
-        var dot = document.createElement("div");
-        dot.className = "mini-bulb";
-        dot.dataset.owner = b.name;
-        dot.style.left = x + "%"; dot.style.top = y + "%";
-        dot.style.backgroundColor = b.color;
-        dot.style.boxShadow = "0 0 10px " + b.color + ", 0 0 20px " + b.color;
-        
-        if (Math.random() < 0.3) {
-          dot.style.animation = "twinkle " + (1.5 + Math.random() * 1.5) + "s infinite alternate";
-          dot.style.animationDelay = (Math.random() * 2) + "s";
+      if (isEarlyStage) {
+        // Размещаем по краям (слева, справа, внизу)
+        var zone = Math.floor(Math.random() * 3); // 0=лево, 1=право, 2=низ
+        if (zone === 0) {
+          x = PADDING + Math.random() * 20; // левый край
+          y = 10 + Math.random() * 80;      // случайная высота
+        } else if (zone === 1) {
+          x = 80 + Math.random() * 20;      // правый край
+          y = 10 + Math.random() * 80;
+        } else {
+          x = 20 + Math.random() * 60;      // низ (под ёлкой)
+          y = 88 + Math.random() * 10;
         }
-        bg.appendChild(dot);
+      } else {
+        // Обычное распределение по нитям
+        var w = Math.floor((k / allBulbsForGarland.length) * H_WIRES);
+        var wire = wires[Math.min(w, H_WIRES - 1)];
+        var t = (k % Math.ceil(allBulbsForGarland.length / H_WIRES)) / Math.ceil(allBulbsForGarland.length / H_WIRES);
+        x = PADDING + t * (100 - 2 * PADDING);
+        y = wire.y + wire.sag * 4 * t * (1 - t);
       }
+
+      var dot = document.createElement("div");
+      dot.className = "mini-bulb";
+      dot.dataset.owner = b.name;
+      dot.style.left = x + "%"; dot.style.top = y + "%";
+      dot.style.backgroundColor = b.color;
+      dot.style.boxShadow = "0 0 10px " + b.color + ", 0 0 20px " + b.color;
+      
+      if (Math.random() < 0.3) {
+        dot.style.animation = "twinkle " + (1.5 + Math.random() * 1.5) + "s infinite alternate";
+        dot.style.animationDelay = (Math.random() * 2) + "s";
+      }
+      bg.appendChild(dot);
     }
   }
 
