@@ -98,7 +98,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v5"; 
+var CACHE_KEY = "garland_data_v6"; // Обновляем кэш
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -203,7 +203,6 @@ function draw(data) {
     var PADDING = 2;
     var SAG = 2.0;
 
-    // Создаем SVG для нитей
     var svgNS = "http://www.w3.org/2000/svg";
     var wireSvg = document.createElementNS(svgNS, "svg");
     wireSvg.setAttribute("viewBox", "0 0 100 100");
@@ -229,37 +228,51 @@ function draw(data) {
       wireSvg.appendChild(p);
     }
 
-    // УМНОЕ РАСПРЕДЕЛЕНИЕ
-    // Если огоньков мало (меньше 40), размещаем их на свободных зонах (по краям и снизу).
-    // Если огоньков много, распределяем по всей сетке.
-    var isEarlyStage = allBulbsForGarland.length < 40;
-
-    for (var k = 0; k < allBulbsForGarland.length; k++) {
-      var b = allBulbsForGarland[k];
-      var x, y;
-
-      if (isEarlyStage) {
-        // Размещаем по краям (слева, справа, внизу)
-        var zone = Math.floor(Math.random() * 3); // 0=лево, 1=право, 2=низ
-        if (zone === 0) {
-          x = PADDING + Math.random() * 20; // левый край
-          y = 10 + Math.random() * 80;      // случайная высота
-        } else if (zone === 1) {
-          x = 80 + Math.random() * 20;      // правый край
-          y = 10 + Math.random() * 80;
-        } else {
-          x = 20 + Math.random() * 60;      // низ (под ёлкой)
-          y = 88 + Math.random() * 10;
-        }
+    // Функция: возвращает true, если точка (x, y) скрыта за ёлкой
+    function isBehindTree(x, y) {
+      // Аппроксимация треугольников ёлки. Если y < 15% — ёлки нет (верхушка/звезда).
+      // В коде ёлка занимает примерно от 10% до 90% по высоте, и сужается к верху.
+      if (y < 15) return false; // выше ёлки
+      // Ширина ёлки на данной высоте (очень грубое приближение в %)
+      // Верхний треугольник: y от 10 до 40, ширина от 10 до 60
+      // Нижний: y от 40 до 90, ширина от 10 до 80
+      var halfWidth;
+      if (y < 40) {
+        halfWidth = 10 + (y - 10) * 0.8; // расширяется вниз
       } else {
-        // Обычное распределение по нитям
-        var w = Math.floor((k / allBulbsForGarland.length) * H_WIRES);
-        var wire = wires[Math.min(w, H_WIRES - 1)];
-        var t = (k % Math.ceil(allBulbsForGarland.length / H_WIRES)) / Math.ceil(allBulbsForGarland.length / H_WIRES);
-        x = PADDING + t * (100 - 2 * PADDING);
-        y = wire.y + wire.sag * 4 * t * (1 - t);
+        halfWidth = 30 + (y - 40) * 0.5; 
+      }
+      
+      // Если точка по центру (50%) и y > 15%, она всегда за ёлкой.
+      // Проверяем, попадает ли x в диапазон [50 - halfWidth, 50 + halfWidth]
+      var distFromCenter = Math.abs(x - 50);
+      return distFromCenter < halfWidth;
+    }
+
+    // Распределение огоньков
+    var placed = 0;
+    var attempts = 0;
+    
+    // Пока не разместим все огоньки (или не исчерпаем попытки)
+    while (placed < allBulbsForGarland.length && attempts < 5000) {
+      attempts++;
+      var b = allBulbsForGarland[placed];
+      
+      // Выбираем случайную нить
+      var wireIdx = Math.floor(Math.random() * H_WIRES);
+      var wire = wires[wireIdx];
+      // Случайное положение вдоль нити
+      var t = 0.1 + Math.random() * 0.8; // от 10% до 90%
+      var x = PADDING + t * (100 - 2 * PADDING);
+      var sagOffset = wire.sag * 4 * t * (1 - t);
+      var y = wire.y + sagOffset;
+
+      // Если точка за ёлкой — пропускаем и пробуем снова
+      if (isBehindTree(x, y)) {
+        continue; 
       }
 
+      // Если точка на безопасном участке — создаем огонёк
       var dot = document.createElement("div");
       dot.className = "mini-bulb";
       dot.dataset.owner = b.name;
@@ -271,7 +284,26 @@ function draw(data) {
         dot.style.animation = "twinkle " + (1.5 + Math.random() * 1.5) + "s infinite alternate";
         dot.style.animationDelay = (Math.random() * 2) + "s";
       }
+      
       bg.appendChild(dot);
+      placed++; // переходим к следующему огоньку
+    }
+
+    // Если некоторые огоньки так и не разместились (маловероятно, но возможно), 
+    // размещаем их внизу в безопасной зоне.
+    while (placed < allBulbsForGarland.length) {
+      var b = allBulbsForGarland[placed];
+      var x = 10 + Math.random() * 80; // случайный x
+      var y = 90 + Math.random() * 8;  // в самом низу
+      
+      var dot = document.createElement("div");
+      dot.className = "mini-bulb";
+      dot.dataset.owner = b.name;
+      dot.style.left = x + "%"; dot.style.top = y + "%";
+      dot.style.backgroundColor = b.color;
+      dot.style.boxShadow = "0 0 10px " + b.color + ", 0 0 20px " + b.color;
+      bg.appendChild(dot);
+      placed++;
     }
   }
 
