@@ -98,7 +98,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v7"; // Обновляем кэш для чистоты
+var CACHE_KEY = "garland_data_v8"; // Обновили кэш
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -197,11 +197,12 @@ function draw(data) {
         }
       }
     });
-    allBulbsForGarland.sort(function(){ return Math.random() - 0.5; }); // Перемешиваем участников, но ячейки фиксированы
+    allBulbsForGarland.sort(function(){ return Math.random() - 0.5; });
 
     var H_WIRES = 20;
     var PADDING = 2;
     var SAG = 2.0;
+    var SLOTS_PER_WIRE = 26; // УВЕЛИЧЕНО ДО 26, ЧТОБЫ ВЛЕЗЛИ ВСЕ 728
 
     var svgNS = "http://www.w3.org/2000/svg";
     var wireSvg = document.createElementNS(svgNS, "svg");
@@ -230,13 +231,12 @@ function draw(data) {
 
     // Генерируем ВСЕ возможные безопасные ячейки на нитях
     var safeSlots = [];
-    var SLOTS_PER_WIRE = 12; // Количество точек на одной нити
 
     for (var w = 0; w < H_WIRES; w++) {
       var wire = wires[w];
       for (var s = 0; s < SLOTS_PER_WIRE; s++) {
-        // t - позиция вдоль нити (от 0 до 1). Делаем отступ от краев 5% и 95%.
-        var t = 0.05 + (s / (SLOTS_PER_WIRE - 1)) * 0.9; 
+        // t - позиция вдоль нити (от 0 до 1).
+        var t = 0.02 + (s / (SLOTS_PER_WIRE - 1)) * 0.96; 
         var x = PADDING + t * (100 - 2 * PADDING);
         var sagOffset = wire.sag * 4 * t * (1 - t);
         var y = wire.y + sagOffset;
@@ -255,7 +255,7 @@ function draw(data) {
       }
     }
 
-    // Перемешиваем ячейки (один раз). Теперь они всегда на своих местах.
+    // Перемешиваем ячейки
     safeSlots.sort(function(){ return Math.random() - 0.5; });
 
     // Занимаем ячейки
