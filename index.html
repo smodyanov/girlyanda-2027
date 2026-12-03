@@ -26,7 +26,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 .mini-bulb.dimmed{opacity:.08!important;animation:none!important}
 .mini-bulb.highlighted{transform:translate(-50%,-50%) scale(2.2);z-index:3; box-shadow:0 0 20px currentColor, 0 0 40px currentColor!important;}
 
-.tree-bulb{position:absolute;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,box-shadow .3s;cursor:pointer;z-index:2;animation:twinkle 2.5s infinite alternate; display:flex; align-items:center; justify-content:center;}
+.tree-bulb{position:absolute;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,box-shadow .3s;cursor:pointer;z-index:2;animation:twinkle 2.5s infinite alternate;}
 .tree-bulb.dimmed{opacity:.25!important;animation:none}
 .tree-bulb.highlighted{transform:translate(-50%,-50%) scale(1.35);z-index:5}
 @keyframes twinkle{0%{opacity:.85;filter:brightness(1)}100%{opacity:1;filter:brightness(1.5)}}
@@ -101,7 +101,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v13";
+var CACHE_KEY = "garland_data_v14";
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -333,6 +333,9 @@ function draw(data) {
     var maxB = 1;
     activeData.forEach(function(d){ if (d.bulbs > maxB) maxB = d.bulbs; });
 
+    // НОВОЕ: Получаем реальную ширину сцены для расчета размера в px
+    var sceneWidth = sceneInner.clientWidth; 
+
     tiers.forEach(function(group, tierIdx) {
       if (!group.length) return;
       var yr = tierY[tierIdx] || tierY[2];
@@ -348,18 +351,18 @@ function draw(data) {
         
         var ratio = maxB > 0 ? m.bulbs / maxB : 0;
         
-        // НОВОЕ: Размер задается в процентах от ширины ёлки
-        var sizePercent = 2.5 + ratio * 2.5; // От 2.5% до 5% ширины
+        // НОВОЕ: Считаем размер в px, зависимый от ширины сцены
+        // На широком экране (680px) размер будет ~17-34px, на телефоне (320px) ~8-16px
+        var size = Math.round((sceneWidth * 0.025) + (ratio * sceneWidth * 0.025)); 
         
         var el = document.createElement("div");
         el.className = "tree-bulb";
         el.dataset.owner = m.name;
         el.style.left = x + "%"; el.style.top = y + "%";
         
-        // НОВОЕ: Используем % вместо px
-        el.style.width = sizePercent + "%"; 
-        el.style.height = sizePercent + "%";
-        el.style.aspectRatio = "1 / 1";
+        // Используем рассчитанный px
+        el.style.width = size + "px"; 
+        el.style.height = size + "px";
         
         el.style.background = m.color;
         el.style.boxShadow = "0 0 15px " + m.color + ", 0 0 30px " + m.color;
