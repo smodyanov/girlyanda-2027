@@ -26,7 +26,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 .mini-bulb.dimmed{opacity:.08!important;animation:none!important}
 .mini-bulb.highlighted{transform:translate(-50%,-50%) scale(2.2);z-index:3; box-shadow:0 0 20px currentColor, 0 0 40px currentColor!important;}
 
-.tree-bulb{position:absolute;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,box-shadow .3s;cursor:pointer;z-index:2;animation:twinkle 2.5s infinite alternate}
+.tree-bulb{position:absolute;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,box-shadow .3s;cursor:pointer;z-index:2;animation:twinkle 2.5s infinite alternate; display:flex; align-items:center; justify-content:center;}
 .tree-bulb.dimmed{opacity:.25!important;animation:none}
 .tree-bulb.highlighted{transform:translate(-50%,-50%) scale(1.35);z-index:5}
 @keyframes twinkle{0%{opacity:.85;filter:brightness(1)}100%{opacity:1;filter:brightness(1.5)}}
@@ -101,7 +101,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v12";
+var CACHE_KEY = "garland_data_v13";
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -244,7 +244,6 @@ function draw(data) {
       wireSvg.appendChild(p);
     }
 
-    // Собираем все слоты
     var allSlots = [];
     for (var w = 0; w < H_WIRES; w++) {
       var wire = wires[w];
@@ -257,7 +256,6 @@ function draw(data) {
       }
     }
 
-    // Раскладываем огоньки с жесткой проверкой соседей
     for (var k = 0; k < allBulbsForGarland.length; k++) {
       var b = allBulbsForGarland[k];
       
@@ -268,18 +266,15 @@ function draw(data) {
       var slotIndex = startIndex;
       var found = false;
       
-      // Пытаемся найти идеальное место
       for (var attempt = 0; attempt < allSlots.length; attempt++) {
         if (allSlots[slotIndex].color === null) {
           var isColorTooClose = false;
           
-          // Проверяем ВСЕ уже поставленные огоньки этого цвета
           for (var checkIdx = 0; checkIdx < allSlots.length; checkIdx++) {
             if (allSlots[checkIdx].color === b.color) {
               var dx = Math.abs(allSlots[checkIdx].x - allSlots[slotIndex].x);
               var dy = Math.abs(allSlots[checkIdx].y - allSlots[slotIndex].y);
               
-              // УВЕЛИЧЕН РАДИУС: по X (7%) и по Y (5%)
               if (dx < 7 && dy < 5) {
                 isColorTooClose = true;
                 break;
@@ -289,14 +284,12 @@ function draw(data) {
 
           if (!isColorTooClose) {
             found = true;
-            break; // Нашли отличное место!
+            break;
           }
         }
-        // Если не подошло, идем к следующему
         slotIndex = (slotIndex + 1) % allSlots.length;
       }
 
-      // Если идеального места нет (сетка переполнена), ставим куда попало
       if (!found) {
          slotIndex = startIndex;
          var fallbackAttempts = 0;
@@ -307,7 +300,6 @@ function draw(data) {
          if (allSlots[slotIndex].color !== null) continue; 
       }
 
-      // Занимаем слот
       allSlots[slotIndex].color = b.color;
       allSlots[slotIndex].owner = b.name;
       
@@ -355,13 +347,20 @@ function draw(data) {
         else x = 50 - inner + (i / (group.length - 1)) * (inner * 2);
         
         var ratio = maxB > 0 ? m.bulbs / maxB : 0;
-        var size = 14 + ratio * 12;
+        
+        // НОВОЕ: Размер задается в процентах от ширины ёлки
+        var sizePercent = 2.5 + ratio * 2.5; // От 2.5% до 5% ширины
         
         var el = document.createElement("div");
         el.className = "tree-bulb";
         el.dataset.owner = m.name;
         el.style.left = x + "%"; el.style.top = y + "%";
-        el.style.width = size + "px"; el.style.height = size + "px";
+        
+        // НОВОЕ: Используем % вместо px
+        el.style.width = sizePercent + "%"; 
+        el.style.height = sizePercent + "%";
+        el.style.aspectRatio = "1 / 1";
+        
         el.style.background = m.color;
         el.style.boxShadow = "0 0 15px " + m.color + ", 0 0 30px " + m.color;
         el.title = m.name + " • " + m.bulbs + " огоньков";
