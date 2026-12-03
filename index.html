@@ -101,7 +101,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v11";
+var CACHE_KEY = "garland_data_v12";
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -152,7 +152,6 @@ function highlightMember(name, el) {
   document.querySelectorAll(".member-card").forEach(function(c){ c.classList.remove("active"); });
   if (el) el.classList.add("active");
   
-  // Делаем ёлку полупрозрачной
   document.getElementById("tree-svg").classList.add("transparent");
 
   document.querySelectorAll(".mini-bulb").forEach(function(b){
@@ -169,7 +168,6 @@ function highlightMember(name, el) {
 function resetHighlight() {
   document.querySelectorAll(".member-card").forEach(function(c){ c.classList.remove("active"); });
   
-  // Возвращаем ёлку в обычное состояние
   document.getElementById("tree-svg").classList.remove("transparent");
 
   document.querySelectorAll(".mini-bulb").forEach(function(b){ b.classList.remove("dimmed","highlighted"); });
@@ -219,7 +217,7 @@ function draw(data) {
     var H_WIRES = 20;
     var PADDING = 2;
     var SAG = 2.0;
-    var SLOTS_PER_WIRE = 30; // Увеличили плотность
+    var SLOTS_PER_WIRE = 30;
 
     var svgNS = "http://www.w3.org/2000/svg";
     var wireSvg = document.createElementNS(svgNS, "svg");
@@ -246,7 +244,7 @@ function draw(data) {
       wireSvg.appendChild(p);
     }
 
-    // Собираем ВСЕ слоты (теперь и за ёлкой тоже)
+    // Собираем все слоты
     var allSlots = [];
     for (var w = 0; w < H_WIRES; w++) {
       var wire = wires[w];
@@ -255,36 +253,34 @@ function draw(data) {
         var x = PADDING + t * (100 - 2 * PADDING);
         var sagOffset = wire.sag * 4 * t * (1 - t);
         var y = wire.y + sagOffset;
-        
-        // Сохраняем координаты и добавляем пустой цвет
         allSlots.push({ x: x, y: y, color: null });
       }
     }
 
-    // Раскладываем огоньки с проверкой цветов
+    // Раскладываем огоньки с жесткой проверкой соседей
     for (var k = 0; k < allBulbsForGarland.length; k++) {
       var b = allBulbsForGarland[k];
       
-      // Ищем слот с учетом детерминированного сида
       var seed = 0;
       for (var charIdx = 0; charIdx < b.id.length; charIdx++) { seed += b.id.charCodeAt(charIdx); }
       
-      var slotIndex = Math.floor(getSeededRandom(seed) * allSlots.length);
-      
-      // Проверяем, не занят ли слот и нет ли рядом такого же цвета
-      var attempts = 0;
+      var startIndex = Math.floor(getSeededRandom(seed) * allSlots.length);
+      var slotIndex = startIndex;
       var found = false;
       
-      while (attempts < allSlots.length) {
+      // Пытаемся найти идеальное место
+      for (var attempt = 0; attempt < allSlots.length; attempt++) {
         if (allSlots[slotIndex].color === null) {
-          // Проверка соседей на такой же цвет (по расстоянию)
           var isColorTooClose = false;
+          
+          // Проверяем ВСЕ уже поставленные огоньки этого цвета
           for (var checkIdx = 0; checkIdx < allSlots.length; checkIdx++) {
             if (allSlots[checkIdx].color === b.color) {
-              var dx = allSlots[checkIdx].x - allSlots[slotIndex].x;
-              var dy = allSlots[checkIdx].y - allSlots[slotIndex].y;
-              // Если расстояние по X и Y меньше 5%, считаем, что они рядом
-              if (Math.abs(dx) < 5 && Math.abs(dy) < 4) {
+              var dx = Math.abs(allSlots[checkIdx].x - allSlots[slotIndex].x);
+              var dy = Math.abs(allSlots[checkIdx].y - allSlots[slotIndex].y);
+              
+              // УВЕЛИЧЕН РАДИУС: по X (7%) и по Y (5%)
+              if (dx < 7 && dy < 5) {
                 isColorTooClose = true;
                 break;
               }
@@ -293,18 +289,16 @@ function draw(data) {
 
           if (!isColorTooClose) {
             found = true;
-            break; // Место найдено!
+            break; // Нашли отличное место!
           }
         }
-        
-        // Если занято или цвет рядом — ищем следующий слот
+        // Если не подошло, идем к следующему
         slotIndex = (slotIndex + 1) % allSlots.length;
-        attempts++;
       }
 
+      // Если идеального места нет (сетка переполнена), ставим куда попало
       if (!found) {
-         // Если места с идеальным цветом не нашлось, ставим куда угодно
-         slotIndex = Math.floor(getSeededRandom(seed) * allSlots.length);
+         slotIndex = startIndex;
          var fallbackAttempts = 0;
          while (allSlots[slotIndex].color !== null && fallbackAttempts < allSlots.length) {
             slotIndex = (slotIndex + 1) % allSlots.length;
