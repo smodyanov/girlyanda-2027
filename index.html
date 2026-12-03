@@ -17,11 +17,14 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 .tree-scene-inner{position:absolute;top:0;left:0;right:0;bottom:0}
 
 .bg-garland{position:absolute;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none;overflow:visible}
-.tree-svg{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1}
 
-.mini-bulb{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,opacity .3s;cursor:pointer;z-index:0;pointer-events:auto}
+/* Ёлка с плавным переходом прозрачности */
+.tree-svg{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;transition:opacity 0.4s ease;}
+.tree-svg.transparent { opacity: 0.15; }
+
+.mini-bulb{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,opacity .3s,box-shadow .3s;cursor:pointer;z-index:0;pointer-events:auto}
 .mini-bulb.dimmed{opacity:.08!important;animation:none!important}
-.mini-bulb.highlighted{transform:translate(-50%,-50%) scale(1.8);z-index:3}
+.mini-bulb.highlighted{transform:translate(-50%,-50%) scale(2.2);z-index:3; box-shadow:0 0 20px currentColor, 0 0 40px currentColor!important;}
 
 .tree-bulb{position:absolute;border-radius:50%;transform:translate(-50%,-50%);transition:transform .3s,box-shadow .3s;cursor:pointer;z-index:2;animation:twinkle 2.5s infinite alternate}
 .tree-bulb.dimmed{opacity:.25!important;animation:none}
@@ -67,7 +70,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
     <div class="tree-scene" id="tree-scene">
       <div class="tree-scene-inner" id="tree-scene-inner">
         <div class="bg-garland" id="bg-garland"></div>
-        <svg class="tree-svg" viewBox="0 0 300 380" preserveAspectRatio="xMidYMid meet">
+        <svg class="tree-svg" id="tree-svg" viewBox="0 0 300 380" preserveAspectRatio="xMidYMid meet">
           <rect x="132" y="330" width="36" height="40" rx="4" fill="#5c4033"/>
           <polygon points="150,30 60,150 240,150" fill="#1b4332"/>
           <polygon points="150,95 40,240 260,240" fill="#2d6a4f"/>
@@ -87,7 +90,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
       <div class="stat-label">Хранителей энергии</div>
     </div>
   </div>
-  <div class="filter-hint">💡 Нажмите на карточку участника — вспыхнут его огоньки на фоне и его лампочка на ёлке</div>
+  <div class="filter-hint">💡 Нажмите на карточку или лампочку — ёлка станет прозрачной, и вы увидите скрытые огоньки</div>
   <button class="reset-btn" id="reset-filter">Показать все огоньки</button>
   <div id="last-update"></div>
 </div>
@@ -98,7 +101,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v10";
+var CACHE_KEY = "garland_data_v11";
 
 function parseCSV(text) {
   var rows = [], row = [], cell = "", inQuotes = false;
@@ -148,6 +151,10 @@ function loadCache() { try { var s = localStorage.getItem(CACHE_KEY); return s ?
 function highlightMember(name, el) {
   document.querySelectorAll(".member-card").forEach(function(c){ c.classList.remove("active"); });
   if (el) el.classList.add("active");
+  
+  // Делаем ёлку полупрозрачной
+  document.getElementById("tree-svg").classList.add("transparent");
+
   document.querySelectorAll(".mini-bulb").forEach(function(b){
     if (b.dataset.owner === name) { b.classList.remove("dimmed"); b.classList.add("highlighted"); }
     else { b.classList.add("dimmed"); b.classList.remove("highlighted"); }
@@ -158,15 +165,18 @@ function highlightMember(name, el) {
   });
   document.getElementById("reset-filter").style.display = "inline-block";
 }
+
 function resetHighlight() {
   document.querySelectorAll(".member-card").forEach(function(c){ c.classList.remove("active"); });
+  
+  // Возвращаем ёлку в обычное состояние
+  document.getElementById("tree-svg").classList.remove("transparent");
+
   document.querySelectorAll(".mini-bulb").forEach(function(b){ b.classList.remove("dimmed","highlighted"); });
   document.querySelectorAll(".tree-bulb").forEach(function(b){ b.classList.remove("dimmed","highlighted"); });
   document.getElementById("reset-filter").style.display = "none";
 }
 
-// Функция для генерации детерминированного случайного числа
-// (одинаковый seed всегда дает одинаковый результат)
 function getSeededRandom(seed) {
   var x = Math.sin(seed++) * 10000;
   return x - Math.floor(x);
@@ -209,7 +219,7 @@ function draw(data) {
     var H_WIRES = 20;
     var PADDING = 2;
     var SAG = 2.0;
-    var SLOTS_PER_WIRE = 26; 
+    var SLOTS_PER_WIRE = 30; // Увеличили плотность
 
     var svgNS = "http://www.w3.org/2000/svg";
     var wireSvg = document.createElementNS(svgNS, "svg");
@@ -236,8 +246,8 @@ function draw(data) {
       wireSvg.appendChild(p);
     }
 
-    // Генерируем ВСЕ безопасные ячейки
-    var safeSlots = [];
+    // Собираем ВСЕ слоты (теперь и за ёлкой тоже)
+    var allSlots = [];
     for (var w = 0; w < H_WIRES; w++) {
       var wire = wires[w];
       for (var s = 0; s < SLOTS_PER_WIRE; s++) {
@@ -245,49 +255,73 @@ function draw(data) {
         var x = PADDING + t * (100 - 2 * PADDING);
         var sagOffset = wire.sag * 4 * t * (1 - t);
         var y = wire.y + sagOffset;
-
-        var isBehind = false;
-        if (y > 15) {
-           var halfWidth = (y < 40) ? (10 + (y - 10) * 0.8) : (30 + (y - 40) * 0.5);
-           if (Math.abs(x - 50) < halfWidth) isBehind = true;
-        }
-
-        if (!isBehind) {
-          safeSlots.push({ x: x, y: y });
-        }
+        
+        // Сохраняем координаты и добавляем пустой цвет
+        allSlots.push({ x: x, y: y, color: null });
       }
     }
 
-    // Раскладываем огоньки
+    // Раскладываем огоньки с проверкой цветов
     for (var k = 0; k < allBulbsForGarland.length; k++) {
       var b = allBulbsForGarland[k];
       
-      // Используем ID огонька как seed для выбора "случайной" ячейки.
-      // Это гарантирует, что один и тот же огонек всегда попадает на одно и то же место.
+      // Ищем слот с учетом детерминированного сида
       var seed = 0;
-      for (var charIdx = 0; charIdx < b.id.length; charIdx++) {
-        seed += b.id.charCodeAt(charIdx);
-      }
-      // Находим индекс в массиве ячеек
-      var slotIndex = Math.floor(getSeededRandom(seed) * safeSlots.length);
+      for (var charIdx = 0; charIdx < b.id.length; charIdx++) { seed += b.id.charCodeAt(charIdx); }
       
-      // Если вдруг ячейка занята (коллизия), берем следующую свободную
+      var slotIndex = Math.floor(getSeededRandom(seed) * allSlots.length);
+      
+      // Проверяем, не занят ли слот и нет ли рядом такого же цвета
       var attempts = 0;
-      while (safeSlots[slotIndex] === null && attempts < safeSlots.length) {
-        slotIndex = (slotIndex + 1) % safeSlots.length;
+      var found = false;
+      
+      while (attempts < allSlots.length) {
+        if (allSlots[slotIndex].color === null) {
+          // Проверка соседей на такой же цвет (по расстоянию)
+          var isColorTooClose = false;
+          for (var checkIdx = 0; checkIdx < allSlots.length; checkIdx++) {
+            if (allSlots[checkIdx].color === b.color) {
+              var dx = allSlots[checkIdx].x - allSlots[slotIndex].x;
+              var dy = allSlots[checkIdx].y - allSlots[slotIndex].y;
+              // Если расстояние по X и Y меньше 5%, считаем, что они рядом
+              if (Math.abs(dx) < 5 && Math.abs(dy) < 4) {
+                isColorTooClose = true;
+                break;
+              }
+            }
+          }
+
+          if (!isColorTooClose) {
+            found = true;
+            break; // Место найдено!
+          }
+        }
+        
+        // Если занято или цвет рядом — ищем следующий слот
+        slotIndex = (slotIndex + 1) % allSlots.length;
         attempts++;
       }
+
+      if (!found) {
+         // Если места с идеальным цветом не нашлось, ставим куда угодно
+         slotIndex = Math.floor(getSeededRandom(seed) * allSlots.length);
+         var fallbackAttempts = 0;
+         while (allSlots[slotIndex].color !== null && fallbackAttempts < allSlots.length) {
+            slotIndex = (slotIndex + 1) % allSlots.length;
+            fallbackAttempts++;
+         }
+         if (allSlots[slotIndex].color !== null) continue; 
+      }
+
+      // Занимаем слот
+      allSlots[slotIndex].color = b.color;
+      allSlots[slotIndex].owner = b.name;
       
-      if (safeSlots[slotIndex] === null) continue; // Если мест нет, пропускаем
-
-      var slot = safeSlots[slotIndex];
-      safeSlots[slotIndex] = null; // Помечаем как занятое
-
       var dot = document.createElement("div");
       dot.className = "mini-bulb";
       dot.dataset.owner = b.name;
-      dot.style.left = slot.x + "%"; 
-      dot.style.top = slot.y + "%";
+      dot.style.left = allSlots[slotIndex].x + "%"; 
+      dot.style.top = allSlots[slotIndex].y + "%";
       dot.style.backgroundColor = b.color;
       dot.style.boxShadow = "0 0 10px " + b.color + ", 0 0 20px " + b.color;
       
