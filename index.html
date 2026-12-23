@@ -101,16 +101,46 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 .section-title{font-size:1.6rem;margin:40px 0 20px;color:#fff}
 .team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;text-align:left}
-.member-card{background:#1c2541;border-radius:16px;padding:20px;border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:12px;transition:transform .2s;cursor:pointer}
+.member-card{background:#1c2541;border-radius:16px;padding:20px;border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:12px;transition:transform .3s, padding .3s;cursor:pointer}
 .member-card:hover{transform:translateY(-4px)}
 .member-card.active{outline:2px solid #ffd166;background:#243154}
+
+/* РАСКРЫТАЯ КАРТОЧКА */
+.member-card.expanded {
+  grid-column: 1 / -1;
+  padding: 30px;
+  gap: 20px;
+}
+.member-card.expanded .avatar {
+  width: 140px; height: 140px;
+  font-size: 3rem;
+}
+.member-card.expanded .member-header {
+  gap: 25px;
+}
+.member-card.expanded .member-info h3 {
+  font-size: 1.6rem;
+}
+.member-card.expanded .habit-tag {
+  font-size: 1rem;
+}
+.member-card.expanded .bulb-counter {
+  font-size: 1.1rem;
+  padding: 10px 18px;
+}
+.member-card.expanded .wish-box {
+  font-size: 1.15rem;
+  padding: 20px;
+  line-height: 1.6;
+}
+
 .member-header{display:flex;align-items:center;gap:15px}
-.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;flex-shrink:0;background:#2b3a67;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:bold}
-.member-info h3{margin:0 0 4px 0;font-size:1.15rem}
-.habit-tag{font-size:.85rem;color:#a9bcd0;display:block}
-.bulb-counter{display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);padding:6px 12px;border-radius:20px;font-weight:bold;font-size:.95rem;width:fit-content}
+.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;flex-shrink:0;background:#2b3a67;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:bold;transition:width .3s,height .3s,font-size .3s}
+.member-info h3{margin:0 0 4px 0;font-size:1.15rem;transition:font-size .3s}
+.habit-tag{font-size:.85rem;color:#a9bcd0;display:block;transition:font-size .3s}
+.bulb-counter{display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);padding:6px 12px;border-radius:20px;font-weight:bold;font-size:.95rem;width:fit-content;transition:font-size .3s,padding .3s}
 .color-dot{width:12px;height:12px;border-radius:50%;display:inline-block}
-.wish-box{background:rgba(255,255,255,.05);padding:12px;border-radius:10px;font-size:.92rem;line-height:1.4;color:#e0e6ed;font-style:italic;margin-top:auto}
+.wish-box{background:rgba(255,255,255,.05);padding:12px;border-radius:10px;font-size:.92rem;line-height:1.4;color:#e0e6ed;font-style:italic;margin-top:auto;transition:font-size .3s,padding .3s,line-height .3s}
 #loading{color:#ffd166;font-size:1.1rem;margin:20px 0}
 #last-update{font-size:.8rem;color:#a9bcd0;margin-top:10px}
 </style>
@@ -161,7 +191,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
     </button>
   </div>
 
-  <div class="filter-hint">💡 Нажмите на карточку или лампочку — ёлка станет прозрачной</div>
+  <div class="filter-hint">💡 Нажмите на карточку или лампочку — ёлка станет прозрачной, а карточка раскроется</div>
   <button class="reset-btn" id="reset-filter">Показать все огоньки</button>
   <div id="last-update"></div>
 </div>
@@ -172,7 +202,7 @@ h1{font-size:2.2rem;margin-bottom:5px;color:#ffd166;text-shadow:0 0 15px rgba(25
 
 <script>
 var SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfp0jmMKiuE_XFKHdUrxG1N7USmCxr4B5B7nAFdAHF7H0FK6K-mixB0tr59PvaSrJ2q8oAH9KhwxsF/pub?gid=6257065&single=true&output=csv";
-var CACHE_KEY = "garland_data_v19"; // Обновили версию кэша
+var CACHE_KEY = "garland_data_v20";
 
 // --- ЛОГИКА ТАЙМЕРА ---
 var countDownDate = new Date("Dec 27, 2026 23:59:59").getTime();
@@ -291,8 +321,20 @@ function saveCache(data) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(
 function loadCache() { try { var s = localStorage.getItem(CACHE_KEY); return s ? JSON.parse(s) : null; } catch(e) { return null; } }
 
 function highlightMember(name, el) {
-  document.querySelectorAll(".member-card").forEach(function(c){ c.classList.remove("active"); });
-  if (el) el.classList.add("active");
+  // Сначала убираем активность со всех карточек
+  document.querySelectorAll(".member-card").forEach(function(c){ 
+    c.classList.remove("active"); 
+    c.classList.remove("expanded"); // Сворачиваем все
+  });
+  
+  // Если el - это карточка, раскрываем её
+  if (el && el.classList.contains('member-card')) {
+    el.classList.add("active", "expanded");
+  } else {
+    // Если кликнули на огонек/лампочку — находим карточку участника и раскрываем
+    var card = findCard(name);
+    if (card) card.classList.add("active", "expanded");
+  }
   
   document.getElementById("tree-svg").classList.add("transparent");
 
@@ -308,7 +350,10 @@ function highlightMember(name, el) {
 }
 
 function resetHighlight() {
-  document.querySelectorAll(".member-card").forEach(function(c){ c.classList.remove("active"); });
+  document.querySelectorAll(".member-card").forEach(function(c){ 
+    c.classList.remove("active"); 
+    c.classList.remove("expanded");
+  });
   
   document.getElementById("tree-svg").classList.remove("transparent");
 
@@ -344,7 +389,7 @@ function draw(data) {
   var garlandBulbsCount = 0;
   activeData.forEach(function(m) { if (m.bulbs > 1) garlandBulbsCount += (m.bulbs - 1); });
 
-  /* --- ОТРИСОВКА СЕТКИ --- */
+  /* --- СБОРКА ВСЕХ ОГОНЬКОВ ДЛЯ ГИРЛЯНДЫ --- */
   if (garlandBulbsCount > 0) {
     
     var allBulbsForGarland = [];
@@ -371,6 +416,7 @@ function draw(data) {
     wireSvg.style.overflow = "visible";
     bg.appendChild(wireSvg);
 
+    // 1. Основная сетка
     var wires = [];
     for (var h = 0; h < H_WIRES; h++) {
       var y = PADDING + (h / (H_WIRES - 1)) * (100 - 2 * PADDING);
@@ -398,6 +444,43 @@ function draw(data) {
       }
     }
 
+    // 2. Дополнительные нити-подвесы под ярусами ёлки
+    // Создаём их, только если основная сетка заполнена больше 85% или огоньков > 500
+    var EXTRA_SLOTS_PER_WIRE = 30;
+    var extraWires = [
+      // Под нижним ярусом (самая длинная, до 55% ширины)
+      { x1: 22, x2: 78, y: 90, sag: 8, name: 'bottom' },
+      // Под средним (45% ширины)
+      { x1: 28, x2: 72, y: 62, sag: 6, name: 'middle' },
+      // Под верхним (30% ширины)
+      { x1: 35, x2: 65, y: 36, sag: 4, name: 'top' }
+    ];
+
+    var needExtraWires = allBulbsForGarland.length > 500;
+
+    if (needExtraWires) {
+      extraWires.forEach(function(ew) {
+        var midX = (ew.x1 + ew.x2) / 2;
+        var p = document.createElementNS(svgNS, "path");
+        p.setAttribute("d", "M " + ew.x1 + " " + ew.y + " Q " + midX + " " + (ew.y + ew.sag) + " " + ew.x2 + " " + ew.y);
+        p.setAttribute("stroke", "rgba(255,255,255,0.12)");
+        p.setAttribute("stroke-width", "0.5");
+        p.setAttribute("fill", "none");
+        p.setAttribute("vector-effect", "non-scaling-stroke");
+        wireSvg.appendChild(p);
+
+        // Слоты на дополнительной нити
+        for (var s2 = 0; s2 < EXTRA_SLOTS_PER_WIRE; s2++) {
+          var t2 = 0.05 + (s2 / (EXTRA_SLOTS_PER_WIRE - 1)) * 0.9;
+          var x2 = ew.x1 + t2 * (ew.x2 - ew.x1);
+          var sagOffset2 = ew.sag * 4 * t2 * (1 - t2);
+          var y2 = ew.y + sagOffset2;
+          allSlots.push({ x: x2, y: y2, color: null });
+        }
+      });
+    }
+
+    // 3. Раскладываем огоньки по слотам
     for (var k = 0; k < allBulbsForGarland.length; k++) {
       var b = allBulbsForGarland[k];
       
@@ -460,7 +543,7 @@ function draw(data) {
     }
   }
 
-  /* --- ОТРИСОВКА ЁЛКИ --- */
+  /* --- ОТРИСОВКА ЁЛКИ (крупные лампочки) --- */
   var ranked = activeData.slice().sort(function(a,b){ return b.bulbs - a.bulbs; });
   
   if (ranked.length > 0) {
@@ -517,7 +600,17 @@ function draw(data) {
     card.className = "member-card";
     card.dataset.owner = m.name;
     card.style.borderTop = "4px solid " + m.color;
-    card.addEventListener("click", function () { highlightMember(m.name, card); });
+    
+    // Логика клика: если карточка уже раскрыта — сворачиваем и снимаем подсветку
+    card.addEventListener("click", function (e) { 
+      e.stopPropagation();
+      if (card.classList.contains("expanded")) {
+        resetHighlight();
+      } else {
+        highlightMember(m.name, card);
+      }
+    });
+    
     var avatarHtml = m.photo
       ? '<img src="' + encodeURI(m.photo) + '" class="avatar" style="border-color:' + m.color + '" alt="' + m.name + '" loading="lazy">'
       : '<div class="avatar" style="border-color:' + m.color + ';color:' + m.color + '">' + m.name.charAt(0).toUpperCase() + '</div>';
